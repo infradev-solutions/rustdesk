@@ -70,6 +70,14 @@ jobs:
           mkdir -p arquivos
           # A release do fork é pública, então dá para baixar com o token do infradev-remote.
           gh release download infradev -R "$ORIGEM" -p 'infradev-remote-*' -D arquivos
+          # App "Suporte" para o cliente: o mesmo .exe do Windows com "Suporte" no nome roda sem instalar
+          # e mostra só ID e senha. Nome fixo, para o link de download nunca mudar.
+          suporte=$(ls arquivos/infradev-remote-*-x86_64.exe 2>/dev/null | head -n1 || true)
+          if [ -n "$suporte" ]; then
+            cp "$suporte" arquivos/InfraDev-Remote-Suporte.exe
+          else
+            echo "::warning::Instalador Windows x86_64 não encontrado; InfraDev-Remote-Suporte.exe não foi gerado."
+          fi
           # Número deste build: os apps com número menor mostram o aviso de versão nova.
           echo "$GITHUB_RUN_NUMBER" > arquivos/versao.txt
           ls -lh arquivos

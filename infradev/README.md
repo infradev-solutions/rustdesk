@@ -47,3 +47,16 @@ Use sempre **Run workflow**. O **Re-run** de uma execução antiga usa o código
 
 Os instaladores não são assinados digitalmente: o Windows SmartScreen e o macOS vão avisar na
 primeira execução. iOS não é gerado (exige conta de desenvolvedor Apple).
+
+## App "Suporte" (Windows)
+
+O build publica `InfraDev-Remote-Suporte.exe` na release `instaladores`. É o mesmo programa do Windows,
+mas, por ter "suporte" no nome, roda sem instalar e mostra só o ID e a senha (o cliente não consegue
+acessar outras máquinas por ele). Link fixo para mandar ao cliente:
+https://github.com/infradev-solutions/infradev-remote/releases/download/instaladores/InfraDev-Remote-Suporte.exe
+
+## Cores e servidor de API
+
+As cores dos modos claro e escuro e o endereço do servidor de API ficam em `branding.env`
+(`INFRADEV_COR_*`, `INFRADEV_FUNDO_ESCURO`, `INFRADEV_API`). O idioma e o tema (claro, escuro ou
+igual ao sistema) o usuário troca no próprio app, em Configurações → Geral.
