@@ -12,6 +12,7 @@ Servidor e documentação: [infradev-solutions/infradev-remote](https://github.c
 - Nome **InfraDev Remote** no Android, no menu do Linux, nas propriedades do .exe e nos textos do app
 - Links do site apontam para infradevsolutions.com.br, e o de download aponta para a release deste fork
 - O app não procura atualização do RustDesk oficial, que trocaria o app por uma versão sem a marca e sem o servidor
+- Em vez disso, compara o número do próprio build com o `versao.txt` da release `instaladores` e mostra um aviso com link para a página de download quando há build mais novo
 - Instaladores publicados como `infradev-remote-*` (o build gera `rustdesk-*`, e um job no final renomeia)
 
 No Windows o nome interno é "InfraDevRemote" (`INFRADEV_INTERNAL_NAME` em `branding.env`): pasta `C:\Program Files\InfraDevRemote`, atalhos, serviço, `.exe` instalado, `%AppData%\InfraDevRemote` e o MSI.

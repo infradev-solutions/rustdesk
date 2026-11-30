@@ -93,10 +93,48 @@ replace_all_dart "Text('rustdesk.com'" "Text('${INFRADEV_SITE_LABEL}'"
 
 # Não procurar atualização do RustDesk oficial: ela trocaria o app por uma versão
 # sem a marca e sem o servidor da InfraDev. Atualizações vêm deste fork.
+# No lugar, o app compara o número do próprio build com o arquivo versao.txt da release
+# "instaladores" e, se houver build mais novo, mostra o aviso com link para a página de download.
+INFRADEV_BUILD="${GITHUB_RUN_NUMBER:-0}"
+INFRADEV_VERSION_URL="${INFRADEV_DOWNLOAD/\/tag\//\/download\/}/versao.txt"
 replace_once src/common.rs 'pub fn check_software_update() {' 'pub fn check_software_update() {
     if true {
+        std::thread::spawn(|| allow_err!(infradev_check_update()));
         return;
     }'
+cat >> "$ROOT/src/common.rs" <<EOF_RS
+
+fn infradev_check_update() -> ResultType<()> {
+    let url = "${INFRADEV_VERSION_URL}";
+    let client = crate::hbbs_http::create_http_client_with_url_strict(url)?;
+    let response = client.get(url).timeout(std::time::Duration::from_secs(30)).send()?;
+    if !response.status().is_success() {
+        bail!("InfraDev: falha ao buscar versao.txt: {}", response.status());
+    }
+    let latest: u64 = response.text()?.trim().parse()?;
+    if latest <= ${INFRADEV_BUILD} {
+        return Ok(());
+    }
+    let download = "${INFRADEV_DOWNLOAD}".to_owned();
+    #[cfg(feature = "flutter")]
+    {
+        let mut m = HashMap::new();
+        m.insert("name", "check_software_update_finish");
+        m.insert("url", &download);
+        if let Ok(data) = serde_json::to_string(&m) {
+            let _ = crate::flutter::push_global_event(crate::flutter::APP_TYPE_MAIN, data);
+        }
+    }
+    *SOFTWARE_UPDATE_URL.lock().unwrap() = download;
+    Ok(())
+}
+EOF_RS
+
+# O aviso de versão nova abre a página de download (sem baixar e instalar sozinho,
+# que exigiria atualizações assinadas) e aparece mesmo com o nome interno trocado.
+replace_once flutter/lib/desktop/pages/desktop_home_page.dart "bind.mainUriPrefixSync().contains('rustdesk')) {" 'true) {'
+replace_once flutter/lib/desktop/pages/desktop_home_page.dart 'final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();' 'final isToUpdate = false;'
+replace_once flutter/lib/desktop/pages/desktop_home_page.dart '-tip")} (${bind.mainGetNewVersion()}).",' '-tip")}.",'
 
 echo "InfraDev: marca visual aplicada (${INFRADEV_APP_NAME})."
 

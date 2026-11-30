@@ -70,6 +70,8 @@ jobs:
           mkdir -p arquivos
           # A release do fork é pública, então dá para baixar com o token do infradev-remote.
           gh release download infradev -R "$ORIGEM" -p 'infradev-remote-*' -D arquivos
+          # Número deste build: os apps com número menor mostram o aviso de versão nova.
+          echo "$GITHUB_RUN_NUMBER" > arquivos/versao.txt
           ls -lh arquivos
           if ! gh release view "$TAG" -R "$DESTINO" > /dev/null 2>&1; then
             gh release create "$TAG" -R "$DESTINO" --title "InfraDev Remote - instaladores" \
