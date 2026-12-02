@@ -36,10 +36,10 @@ replace_app_name
 # Servidor de API (login e catálogo de endereços): sem isso o app usaria o admin.rustdesk.com.
 COMMON="$ROOT/src/common.rs"
 sed -i.bak \
-  -e "s|^    \"https://admin.rustdesk.com\".to_owned()$|    \"http://${INFRADEV_HOST}:21114\".to_owned()|" \
+  -e "s|^    \"https://admin.rustdesk.com\".to_owned()$|    \"${INFRADEV_API}\".to_owned()|" \
   "$COMMON"
 rm -f "$COMMON.bak"
-grep -qF "\"http://${INFRADEV_HOST}:21114\".to_owned()" "$COMMON" \
+grep -qF "\"${INFRADEV_API}\".to_owned()" "$COMMON" \
   || { echo "InfraDev: não consegui embutir o servidor de API em $COMMON" >&2; exit 1; }
 
 # ---------------------------------------------------------------------------
@@ -135,6 +135,28 @@ EOF_RS
 replace_once flutter/lib/desktop/pages/desktop_home_page.dart "bind.mainUriPrefixSync().contains('rustdesk')) {" 'true) {'
 replace_once flutter/lib/desktop/pages/desktop_home_page.dart 'final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();' 'final isToUpdate = false;'
 replace_once flutter/lib/desktop/pages/desktop_home_page.dart '-tip")} (${bind.mainGetNewVersion()}).",' '-tip")}.",'
+
+# Cores da InfraDev nos modos claro e escuro (definidas em branding.env).
+replace_once flutter/lib/common.dart 'static const Color accent = Color(0xFF0071FF);' "static const Color accent = Color(0xFF${INFRADEV_COR_DESTAQUE});"
+replace_once flutter/lib/common.dart 'static const Color accent50 = Color(0x770071FF);' "static const Color accent50 = Color(0x77${INFRADEV_COR_DESTAQUE});"
+replace_once flutter/lib/common.dart 'static const Color accent80 = Color(0xAA0071FF);' "static const Color accent80 = Color(0xAA${INFRADEV_COR_DESTAQUE});"
+replace_once flutter/lib/common.dart 'static const Color button = Color(0xFF2C8CFF);' "static const Color button = Color(0xFF${INFRADEV_COR_BOTAO});"
+replace_once flutter/lib/common.dart 'static const Color idColor = Color(0xFF00B6F0);' "static const Color idColor = Color(0xFF${INFRADEV_COR_ID});"
+replace_once flutter/lib/common.dart '    scaffoldBackgroundColor: Color(0xFF18191E),
+    dialogBackgroundColor: Color(0xFF18191E),' "    scaffoldBackgroundColor: Color(0xFF${INFRADEV_FUNDO_ESCURO}),
+    dialogBackgroundColor: Color(0xFF${INFRADEV_FUNDO_ESCURO}),"
+
+# App "Suporte" (Windows): o mesmo instalador, com "suporte" no nome do arquivo, roda sem instalar
+# e mostra só o ID e a senha para ser acessado (modo "só receber conexões").
+replace_once libs/portable/src/main.rs 'exe.contains("-qs-") || exe.contains("-qs.exe")' 'exe.contains("suporte") || exe.contains("-qs-") || exe.contains("-qs.exe")'
+replace_once src/core_main.rs 'exe.contains("-qs-") || exe.contains("-qs.exe")' 'exe.contains("suporte") || exe.contains("-qs-") || exe.contains("-qs.exe")'
+replace_once src/core_main.rs '} else if arg == "--quick_support" {
+                _is_quick_support = true;' '} else if arg == "--quick_support" {
+                _is_quick_support = true;
+                hbb_common::config::HARD_SETTINGS
+                    .write()
+                    .unwrap()
+                    .insert("conn-type".to_owned(), "incoming".to_owned());'
 
 echo "InfraDev: marca visual aplicada (${INFRADEV_APP_NAME})."
 
