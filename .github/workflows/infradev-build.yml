@@ -10,8 +10,19 @@ on:
 permissions:
   contents: write
 
+# Só um build por vez: dois builds ao mesmo tempo brigariam pelos arquivos da mesma release.
+# O segundo espera o primeiro terminar (não cancela).
+concurrency:
+  group: infradev-build
+  cancel-in-progress: false
+
 jobs:
+  # Teste rápido (1-2 min) antes do build de ~1 hora. Ver infradev-verificar.yml.
+  verificar-configuracao:
+    uses: ./.github/workflows/infradev-verificar.yml
+
   build:
+    needs: verificar-configuracao
     uses: ./.github/workflows/flutter-build.yml
     secrets: inherit
     with:
@@ -20,9 +31,10 @@ jobs:
 
   # Renomeia os instaladores de "rustdesk-*" para "infradev-remote-*" na release.
   # Roda mesmo se algum build falhar, para renomear o que ficou pronto.
+  # Não roda se o build nem começou (verificação falhou ou foi cancelado).
   renomear-instaladores:
     needs: build
-    if: ${{ always() }}
+    if: ${{ always() && (needs.build.result == 'success' || needs.build.result == 'failure') }}
     runs-on: ubuntu-latest
     steps:
       - name: Renomear arquivos da release
@@ -50,9 +62,10 @@ jobs:
   # Copia os instaladores para a release "instaladores" do repositório infradev-remote.
   # Precisa do secret INFRADEV_REMOTE_TOKEN (token com permissão de escrita em Contents
   # no infradev-remote). Sem o secret, este passo é pulado e os arquivos ficam só neste fork.
+  # Só publica (e só avisa os apps de versão nova) quando houve build de verdade.
   publicar-no-infradev-remote:
     needs: renomear-instaladores
-    if: ${{ always() }}
+    if: ${{ always() && needs.renomear-instaladores.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Publicar instaladores no infradev-remote
@@ -86,3 +99,36 @@ jobs:
               --notes "Instaladores do InfraDev Remote, já configurados para remote.infradevsolutions.com.br. Gerados automaticamente a partir de $ORIGEM."
           fi
           gh release upload "$TAG" -R "$DESTINO" --clobber arquivos/*
+
+  # Resumo no fim da página do build: o que foi publicado e quais plataformas falharam.
+  # Um job vermelho (por exemplo, falha passageira no runner do Mac) não impede os demais
+  # instaladores de serem publicados; basta usar "Re-run failed jobs" para refazer só ele.
+  resumo:
+    needs: [build, publicar-no-infradev-remote]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Resumo do build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -uo pipefail
+          {
+            echo "## InfraDev Remote - build #$GITHUB_RUN_NUMBER"
+            echo
+            echo "### Jobs com problema"
+            falhas=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- ❌ \(.name) (\(.conclusion))"')
+            if [ -n "$falhas" ]; then echo "$falhas"; else echo "Nenhum. ✅"; fi
+            echo
+            echo "### Instaladores na release \"infradev\""
+            gh api "repos/$REPO/releases/tags/infradev" \
+              --jq '.assets[] | select(.name | startswith("infradev-remote-")) | "- \(.name) (\(.updated_at[:16] | sub("T"; " ")) UTC)"' \
+              || echo "Release não encontrada."
+          } >> "$GITHUB_STEP_SUMMARY"

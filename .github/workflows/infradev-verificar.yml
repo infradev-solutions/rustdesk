@@ -1,0 +1,59 @@
+name: InfraDev Remote - verificar configuração
+
+# Aplica a configuração InfraDev (infradev/apply-branding.sh) no Linux e no macOS e confere
+# o código gerado. Leva 1-2 minutos. Roda sozinho em cada pull request que mexe na
+# configuração InfraDev e também no começo de "InfraDev Remote - gerar instaladores",
+# para o erro aparecer logo, e não depois de uma hora de build.
+# O macOS usa um bash antigo (3.2), que já gerou código Rust inválido só no Mac e no iOS.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "infradev/**"
+      - ".github/workflows/infradev-*.yml"
+      - ".github/workflows/flutter-build.yml"
+      - "src/common.rs"
+      - "src/lang.rs"
+      - "libs/hbb_common"
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          submodules: recursive
+      - name: Aplicar configuração InfraDev
+        shell: bash
+        run: |
+          bash --version | head -n1
+          bash infradev/apply-branding.sh
+      - name: Conferir código gerado
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Barra invertida antes de "/" em texto Rust gerado não compila ("unknown character escape").
+          if { git diff -- src; git -C libs/hbb_common diff -- src; } | grep -nE '^\+.*\\/'; then
+            echo "::error::O apply-branding.sh gerou código com barra invertida (ver linhas acima)."
+            exit 1
+          fi
+          grep -qF "/releases/download/" src/common.rs || { echo "::error::URL do versao.txt não foi gerada."; exit 1; }
+          if command -v rustfmt > /dev/null; then
+            # rustfmt lê o arquivo inteiro e acusa erro de sintaxe no Rust gerado.
+            rustfmt --edition 2021 --check src/common.rs > /dev/null 2> rustfmt.log || true
+            if grep -q '^error' rustfmt.log; then
+              cat rustfmt.log
+              echo "::error::O código Rust gerado pelo apply-branding.sh tem erro de sintaxe."
+              exit 1
+            fi
+          fi
+          echo "Configuração InfraDev OK em $(uname -s)."

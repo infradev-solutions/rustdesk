@@ -96,7 +96,12 @@ replace_all_dart "Text('rustdesk.com'" "Text('${INFRADEV_SITE_LABEL}'"
 # No lugar, o app compara o número do próprio build com o arquivo versao.txt da release
 # "instaladores" e, se houver build mais novo, mostra o aviso com link para a página de download.
 INFRADEV_BUILD="${GITHUB_RUN_NUMBER:-0}"
-INFRADEV_VERSION_URL="${INFRADEV_DOWNLOAD/\/tag\//\/download\/}/versao.txt"
+# Troca ".../releases/tag/X" por ".../releases/download/X". Sem "${var/\/a\//\/b\/}" de propósito:
+# o bash 3.2 do macOS mantém as barras invertidas e o código Rust deixava de compilar no Mac e no iOS.
+INFRADEV_VERSION_URL="${INFRADEV_DOWNLOAD%%/tag/*}/download/${INFRADEV_DOWNLOAD#*/tag/}/versao.txt"
+case "$INFRADEV_VERSION_URL" in
+  *\\*|*/tag/*|*/download//*) echo "InfraDev: URL do versao.txt inválida: $INFRADEV_VERSION_URL" >&2; exit 1 ;;
+esac
 replace_once src/common.rs 'pub fn check_software_update() {' 'pub fn check_software_update() {
     if true {
         std::thread::spawn(|| allow_err!(infradev_check_update()));
