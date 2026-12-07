@@ -871,7 +871,9 @@ jobs:
             ./SignOutput/rustdesk-*.exe
 
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
+    # InfraDev: o .ipa sem assinatura da Apple não instala em iPhone, então no fork o job
+    # só gastava tempo e deixava o build vermelho. Volta a rodar com conta Apple configurada.
+    if: ${{ inputs.upload-artifact && github.repository == 'rustdesk/rustdesk' }}
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -2765,6 +2767,15 @@ jobs:
               export CARGO_PROFILE_RELEASE_LTO=thin
               export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
             fi
+            # InfraDev: baixa as dependências antes, tentando de novo se o GitHub/crates.io
+            # falhar por um momento ("Empty reply from server" já derrubou este job).
+            export CARGO_NET_RETRY=10
+            for tentativa in 1 2 3 4 5; do
+              cargo fetch --locked && break
+              [ "$tentativa" = 5 ] && exit 1
+              echo "cargo fetch falhou (tentativa $tentativa), tentando de novo em 30s..."
+              sleep 30
+            done
             cargo build --locked --features inline${{ matrix.job.extra_features }} --release --bins --jobs 1
             # make debian package
             mkdir -p ./Release
