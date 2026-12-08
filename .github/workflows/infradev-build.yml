@@ -1,7 +1,8 @@
 name: InfraDev Remote - gerar instaladores
 
 # Rode manualmente em Actions → "InfraDev Remote - gerar instaladores" → Run workflow.
-# Os instaladores saem na release "infradev" deste repositório.
+# Gera Windows, Linux e Android; os instaladores saem na release "infradev" deste repositório.
+# O Mac é gerado à parte, num Mac, com infradev/build-mac.sh (passo a passo em infradev/MAC.md).
 on:
   workflow_dispatch:
 
@@ -31,10 +32,11 @@ jobs:
 
   # Renomeia os instaladores de "rustdesk-*" para "infradev-remote-*" na release.
   # Roda mesmo se algum build falhar, para renomear o que ficou pronto.
-  # Não roda se o build nem começou (verificação falhou ou foi cancelado).
+  # Não roda se a verificação falhou (aí o build nem começa). Roda mesmo com o build
+  # "cancelled" ou "failure": um job que travou não pode impedir a publicação dos outros.
   renomear-instaladores:
-    needs: build
-    if: ${{ always() && (needs.build.result == 'success' || needs.build.result == 'failure') }}
+    needs: [verificar-configuracao, build]
+    if: ${{ always() && needs.verificar-configuracao.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Renomear arquivos da release
@@ -126,6 +128,9 @@ jobs:
             falhas=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
               --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- ❌ \(.name) (\(.conclusion))"')
             if [ -n "$falhas" ]; then echo "$falhas"; else echo "Nenhum. ✅"; fi
+            echo
+            echo "### Mac"
+            echo "O instalador do Mac é gerado no Mac, com o script infradev/build-mac.sh (ver infradev/MAC.md)."
             echo
             echo "### Instaladores na release \"infradev\""
             gh api "repos/$REPO/releases/tags/infradev" \

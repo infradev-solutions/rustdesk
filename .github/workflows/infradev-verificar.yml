@@ -76,4 +76,5 @@ jobs:
               exit 1
             fi
           fi
+          bash -n infradev/build-mac.sh
           echo "Configuração InfraDev OK em $(uname -s)."
