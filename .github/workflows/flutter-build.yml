@@ -1000,6 +1000,9 @@ jobs:
 
   build-for-macOS:
     name: ${{ matrix.job.target }}
+    # InfraDev: no fork o Mac é gerado no Mac do Antonio (infradev/build-mac.sh). Os runners Mac
+    # do GitHub ficavam horas sem vaga e o job era cancelado, deixando o build inteiro vermelho.
+    if: ${{ github.repository == 'rustdesk/rustdesk' }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
     strategy:
